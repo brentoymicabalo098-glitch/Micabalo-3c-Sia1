@@ -18,7 +18,7 @@ function load_config(): array {
 }
 
 function db(): PDO {
-    static $pdo = null;
+    static $pdo = null; 
     if ($pdo) return $pdo;
     $c = load_config();
     $pdo = new PDO(
@@ -29,7 +29,7 @@ function db(): PDO {
     return $pdo;
 }
 
-function json_out($data, int $status = 200): void {
+function json_out(mixed $data, int $status = 200): never {
     http_response_code($status);
     header('Content-Type: application/json; charset=utf-8');
     echo json_encode($data);
