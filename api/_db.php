@@ -1,5 +1,5 @@
 <?php
-// Shared helpers for every API file:  require __DIR__ . '/db.php';
+// Shared helpers for every API file: require_once __DIR__ . '/_db.php';
 //
 // Database settings are loaded from ONE of these (first one found):
 //   1. ../../config.php        -> created for you on the server (staging and production).
@@ -12,20 +12,32 @@ declare(strict_types=1);
 function load_config(): array {
     $server = __DIR__ . '/../../config.php';
     if (is_file($server)) return require $server;
+
     $local = __DIR__ . '/config.local.php';
     if (is_file($local)) return require $local;
-    json_out(['error' => 'No database config. Copy api/config.local.example.php to api/config.local.php'], 500);
+
+    json_out(
+        ['error' => 'No database config. Copy api/config.local.example.php to api/config.local.php'],
+        500
+    );
 }
 
 function db(): PDO {
-    static $pdo = null; 
+    static $pdo = null;
     if ($pdo) return $pdo;
+
     $c = load_config();
+
     $pdo = new PDO(
         "mysql:host={$c['db_host']};dbname={$c['db_name']};charset=utf8mb4",
-        $c['db_user'], $c['db_pass'],
-        [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]
+        $c['db_user'],
+        $c['db_pass'],
+        [
+            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC
+        ]
     );
+
     return $pdo;
 }
 
