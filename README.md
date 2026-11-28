@@ -3,6 +3,7 @@
 **Developer:** Brent Anthony Micabalo (BSIT-3C)
 
 ### The problem in my own words
+
 The municipal information office handles design requests from every department, but right now 
 everything comes in through chat messages with no clear deadlines or tracking. This makes it hard 
 to know what's urgent, who's working on what, and how many revisions a request has already gone 
@@ -25,6 +26,7 @@ history, and a deadline that everyone involved can see.
 | Revisions | id, request_id, round_number, feedback, requested_by, created_at |
 
 ### Key feature
+The PIO head can also view a report showing turnaround days for each completed request and the average turnaround time per designer.
 Each request is allowed a fixed number of revision rounds, and once that limit is reached the system 
 blocks further revision requests unless the PIO head approves an extra round. This has to be enforced 
 in PHP, not just hidden in React, because a user could otherwise bypass the UI and call the API 
