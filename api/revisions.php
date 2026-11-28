@@ -17,25 +17,28 @@ function find_revision_for_update(PDO $pdo, int $id): ?array
          FOR UPDATE'
     );
     $stmt->execute([$id]);
-    $row = $stmt->fetch();
 
-    return $row ?: null;
+    $revision = $stmt->fetch();
+    return $revision ?: null;
 }
 
 function can_manage_revision(array $user, array $revision): bool
 {
-    if ($user['role'] === 'pio_head') return true;
+    if ($user['role'] === 'pio_head') {
+        return true;
+    }
 
-    return $user['role'] === 'requesting_office' &&
-        (int)$revision['requesting_office_id'] === (int)$user['office_id'];
+    return $user['role'] === 'requesting_office'
+        && (int)$revision['requesting_office_id'] === (int)$user['office_id'];
 }
 
 switch ($method) {
     case 'GET':
         if ($user['role'] === 'pio_head') {
-            $stmt = $pdo->query(
+            $stmt = $pdo->prepare(
                 'SELECT * FROM revisions ORDER BY request_id, round_number'
             );
+            $stmt->execute();
             json_out($stmt->fetchAll());
         }
 
@@ -96,7 +99,9 @@ switch ($method) {
 
         if ((int)$request['requesting_office_id'] !== (int)$user['office_id']) {
             $pdo->rollBack();
-            json_out(['error' => 'You can give feedback only on your own office requests'], 403);
+            json_out([
+                'error' => 'You can give feedback only on your own office requests'
+            ], 403);
         }
 
         if (in_array($request['status'], ['approved', 'completed'], true)) {
@@ -121,7 +126,8 @@ switch ($method) {
 
         $next = $pdo->prepare(
             'SELECT COALESCE(MAX(round_number), 0) + 1
-             FROM revisions WHERE request_id = ?'
+             FROM revisions
+             WHERE request_id = ?'
         );
         $next->execute([$request_id]);
         $round_number = (int)$next->fetchColumn();
@@ -130,14 +136,23 @@ switch ($method) {
             'INSERT INTO revisions (request_id, round_number, feedback, requested_by)
              VALUES (?, ?, ?, ?)'
         );
-        $insert->execute([$request_id, $round_number, $feedback, (int)$user['id']]);
+        $insert->execute([
+            $request_id,
+            $round_number,
+            $feedback,
+            (int)$user['id']
+        ]);
+
+        // Capture the new ID immediately after INSERT.
+        $revision_id = (int)$pdo->lastInsertId();
 
         $update = $pdo->prepare(
-            "UPDATE requests SET status = 'revision_requested' WHERE id = ?"
+            "UPDATE requests
+             SET status = 'revision_requested'
+             WHERE id = ?"
         );
         $update->execute([$request_id]);
 
-        $revision_id = (int)$pdo->lastInsertId();
         $pdo->commit();
 
         json_out([
@@ -153,10 +168,13 @@ switch ($method) {
         }
 
         $id = (int)($_GET['id'] ?? 0);
-        $feedback = trim((string)(json_in()['feedback'] ?? ''));
+        $data = json_in();
+        $feedback = trim((string)($data['feedback'] ?? ''));
 
         if ($id < 1 || $feedback === '') {
-            json_out(['error' => 'Enter id in the URL and feedback in the body'], 422);
+            json_out([
+                'error' => 'Enter id in the URL and feedback in the body'
+            ], 422);
         }
 
         $pdo->beginTransaction();
@@ -172,16 +190,20 @@ switch ($method) {
             json_out(['error' => 'You can edit only your own office feedback'], 403);
         }
 
-        if ($user['role'] !== 'pio_head' &&
-            in_array($revision['request_status'], ['approved', 'completed'], true)) {
+        if (
+            $user['role'] !== 'pio_head' &&
+            in_array($revision['request_status'], ['approved', 'completed'], true)
+        ) {
             $pdo->rollBack();
             json_out(['error' => 'This request is already finished'], 409);
         }
 
-        $update = $pdo->prepare('UPDATE revisions SET feedback = ? WHERE id = ?');
+        $update = $pdo->prepare(
+            'UPDATE revisions SET feedback = ? WHERE id = ?'
+        );
         $update->execute([$feedback, $id]);
-        $pdo->commit();
 
+        $pdo->commit();
         json_out(['message' => 'Feedback updated']);
 
     case 'DELETE':
@@ -190,7 +212,10 @@ switch ($method) {
         }
 
         $id = (int)($_GET['id'] ?? 0);
-        if ($id < 1) json_out(['error' => 'Enter a valid id in ?id='], 422);
+
+        if ($id < 1) {
+            json_out(['error' => 'Enter a valid id in ?id='], 422);
+        }
 
         $pdo->beginTransaction();
         $revision = find_revision_for_update($pdo, $id);
@@ -205,14 +230,18 @@ switch ($method) {
             json_out(['error' => 'You can delete only your own office feedback'], 403);
         }
 
-        if ($user['role'] !== 'pio_head' &&
-            in_array($revision['request_status'], ['approved', 'completed'], true)) {
+        if (
+            $user['role'] !== 'pio_head' &&
+            in_array($revision['request_status'], ['approved', 'completed'], true)
+        ) {
             $pdo->rollBack();
             json_out(['error' => 'This request is already finished'], 409);
         }
 
         $latest = $pdo->prepare(
-            'SELECT MAX(round_number) FROM revisions WHERE request_id = ?'
+            'SELECT MAX(round_number)
+             FROM revisions
+             WHERE request_id = ?'
         );
         $latest->execute([(int)$revision['request_id']]);
 
@@ -223,8 +252,8 @@ switch ($method) {
 
         $delete = $pdo->prepare('DELETE FROM revisions WHERE id = ?');
         $delete->execute([$id]);
-        $pdo->commit();
 
+        $pdo->commit();
         json_out(['message' => 'Revision deleted']);
 
     default:
