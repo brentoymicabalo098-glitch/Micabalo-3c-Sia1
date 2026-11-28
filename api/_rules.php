@@ -1,11 +1,12 @@
 <?php
 require_once __DIR__ . '/_db.php';
 
-function check_revision_limit(PDO $pdo, array $request): array {
+function revision_limit_state(PDO $pdo, int $request_id, int $base_allowed): array
+{
     $stmt = $pdo->prepare(
         'SELECT COUNT(*) FROM revisions WHERE request_id = ?'
     );
-    $stmt->execute([(int)$request['id']]);
+    $stmt->execute([$request_id]);
     $used = (int)$stmt->fetchColumn();
 
     $stmt = $pdo->prepare(
@@ -13,21 +14,11 @@ function check_revision_limit(PDO $pdo, array $request): array {
          FROM revision_approvals
          WHERE request_id = ?'
     );
-    $stmt->execute([(int)$request['id']]);
+    $stmt->execute([$request_id]);
     $extra = (int)$stmt->fetchColumn();
-
-    $allowed = (int)$request['revision_rounds_allowed'] + $extra;
-
-    if ($used >= $allowed) {
-        json_out([
-            'error' => 'Revision limit reached. Ask the PIO head to approve an extra round.',
-            'used' => $used,
-            'allowed' => $allowed
-        ], 409);
-    }
 
     return [
         'used' => $used,
-        'allowed' => $allowed
+        'allowed' => $base_allowed + $extra
     ];
 }
