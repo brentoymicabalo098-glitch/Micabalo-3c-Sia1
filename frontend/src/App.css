@@ -83,6 +83,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--olive); box-shad
 .sidebar-bottom.connection-offline .online-dot, .sidebar-bottom.connection-db-error .online-dot { background: var(--salmon); box-shadow: 0 0 0 4px rgba(190, 117, 95, .12); }
 .main-content { display: flex; min-width: 0; flex-direction: column; }
 .topbar { display: flex; min-height: 76px; align-items: center; justify-content: space-between; gap: 22px; padding: 12px clamp(24px, 5vw, 76px); border-bottom: 1px solid var(--line); }
+.topbar .connection-status { flex: 0 1 auto; margin: 0; padding: 0; font-size: 10px; white-space: nowrap; }
 .breadcrumb { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; color: var(--muted); font-size: 12px; }
 .breadcrumb strong { color: var(--ink); font-weight: 600; }
 .breadcrumb-divider { color: #aaa18f; }
@@ -199,6 +200,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--olive); box-shad
   .nav-link.active { border-bottom-color: var(--salmon); }
   .nav-icon { width: auto; font-size: 15px; }
   .topbar { min-height: 59px; padding: 9px 18px; }
+  .topbar .connection-status { display: none; }
   .profile { gap: 8px; }
   .profile-copy { display: none; }
   .avatar { width: 31px; height: 31px; }

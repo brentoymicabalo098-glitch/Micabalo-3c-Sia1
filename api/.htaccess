@@ -1,5 +1,5 @@
-# never serve local config or hidden files
-<FilesMatch "^(config\.local.*\.php|\..*)$">
+# Never serve local config, helper files, or hidden files directly.
+<FilesMatch "^(?:_.*\.php|config\.local.*\.php|\..*)$">
     Require all denied
 </FilesMatch>
 Options -Indexes

@@ -107,8 +107,7 @@ INSERT INTO offices (id, name) VALUES
   (1, 'Planning Office'),
   (2, 'Health Office');
 
--- Sample logins. Replace  with the hash you generated.
--- All four sample users will log in with Demo123!
+-- Sample users contain bcrypt password hashes. The shared sample password is documented in frontend/README-SETUP.md.
 INSERT INTO users (id, full_name, email, password_hash, role, office_id) VALUES
   (1, 'Planning Office User', 'planning@example.test', '$2y$10$n/ejhhGwZM8P35hjwDTwTuHaMo25q1dzkccUBL.0lFPQ3o.71zT/W', 'requesting_office', 1),
   (2, 'Sample Designer', 'designer@example.test', '$2y$10$n/ejhhGwZM8P35hjwDTwTuHaMo25q1dzkccUBL.0lFPQ3o.71zT/W', 'designer', NULL),

@@ -64,16 +64,17 @@ export default function App() {
   const [health, setHealth] = useState({ state: 'checking', php: '' })
 
   useEffect(() => {
+    if (!user) return
     let active = true
     api.get('health.php')
       .then((result) => {
-        if (active) setHealth({ state: result?.db === 'ok' ? 'ok' : 'db-error', php: result?.php || '' })
+        if (active) setHealth({ state: result?.db === 'ok' ? 'ok' : 'db-error', php: '' })
       })
-      .catch(() => {
-        if (active) setHealth({ state: 'offline', php: '' })
+      .catch((err) => {
+        if (active && err.status !== 401) setHealth({ state: 'offline', php: '' })
       })
     return () => { active = false }
-  }, [])
+  }, [user?.id])
 
   const isOffice = user?.role === 'requesting_office' && Number(user?.office_id) > 0
   const isDesigner = user?.role === 'designer'
@@ -315,10 +316,9 @@ export default function App() {
           <button className="primary-button login-button" disabled={busy} type="submit">{busy ? 'Signing in…' : 'Sign in'}</button>
         </form>
         <div className="demo-account-box">
-          <p className="demo-account-title">DEMO ACCOUNTS <span>All use password <code>Demo123!</code></span></p>
-          <div className="demo-account-list">{demoAccounts.map(([label, email]) => <button key={email} onClick={() => { setLogin({ email, password: 'Demo123!' }); setError('') }} type="button"><strong>{label}</strong><span>{email}</span></button>)}</div>
+          <p className="demo-account-title">DEMO ACCOUNTS <span>Use the shared password listed in README-SETUP.md</span></p>
+          <div className="demo-account-list">{demoAccounts.map(([label, email]) => <button key={email} onClick={() => { setLogin((current) => ({ ...current, email })); setError('') }} type="button"><strong>{label}</strong><span>{email}</span></button>)}</div>
         </div>
-        <p className={`connection-status ${health.state}`}><span className="connection-dot" />{health.state === 'checking' ? 'Checking API and database…' : health.state === 'ok' ? `API and database connected${health.php ? ` · PHP ${health.php}` : ''}` : health.state === 'db-error' ? 'API is available, but the database check failed.' : 'Cannot reach the PHP API. Check XAMPP Apache.'}</p>
       </section>
       <aside className="login-aside"><p className="eyebrow">A CALMER WAY TO CREATE</p><p className="login-quote">Good ideas deserve a clear path from request to finished design.</p><span className="login-aside-mark">D</span></aside>
     </main>
@@ -344,6 +344,7 @@ export default function App() {
       <main className="main-content">
         <div className="topbar">
           <div className="breadcrumb"><span>Workspace</span><span className="breadcrumb-divider">/</span><strong>{page === 'Requests' ? requestPageLabel : page}</strong></div>
+          <p className={'connection-status ' + health.state} role="status"><span className="connection-dot" />{health.state === 'checking' ? 'Checking API and database…' : health.state === 'ok' ? 'API and database connected' : 'API or database connection issue'}</p>
           <div className="profile"><div className="profile-copy"><strong>{user.full_name}</strong><span>{niceRole(user.role)}</span></div><div className="avatar" aria-hidden="true">{user.full_name?.split(/\s+/).map((part) => part[0]).slice(0, 2).join('').toUpperCase()}</div><button className="signout-button" onClick={signOut} type="button">Sign out</button></div>
         </div>
 
