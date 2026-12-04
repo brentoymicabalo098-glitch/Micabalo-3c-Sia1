@@ -13,10 +13,10 @@ const resources = [
   ['Event branding', 'Assets for community events', 'DESIGN GUIDE'],
 ]
 const demoAccounts = [
-  ['Planning office', 'planning@example.test'],
-  ['Designer', 'designer@example.test'],
-  ['PIO head', 'pio@example.test'],
-  ['Health office', 'health@example.test'],
+  ['Planning office', 'planning@example.test', 'Demo123!'],
+  ['Designer', 'designer@example.test', 'Demo123!'],
+  ['PIO head', 'pio@example.test', 'Demo123!'],
+  ['Health office', 'health@example.test', 'Demo123!'],
 ]
 
 function storedUser() {
@@ -30,6 +30,13 @@ function dateLabel(value) {
   const [year, month, day] = String(value).slice(0, 10).split('-').map(Number)
   if (!year || !month || !day) return '—'
   return new Date(year, month - 1, day).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+}
+function todayInputDate() {
+  const today = new Date()
+  const year = today.getFullYear()
+  const month = String(today.getMonth() + 1).padStart(2, '0')
+  const day = String(today.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
 }
 function statusClass(status) {
   if (status === 'revision_requested') return 'review'
@@ -95,6 +102,7 @@ export default function App() {
       if (err.status === 401) {
         localStorage.removeItem('disenyoDeskUser')
         setUser(null)
+        setLogin({ email: '', password: '' })
         setError('Your session expired. Sign in again.')
       } else setError(err.message || 'Could not load requests.')
     } finally {
@@ -183,7 +191,12 @@ export default function App() {
     catch (err) { setError(err.message || 'Could not sign out.') }
     finally {
       localStorage.removeItem('disenyoDeskUser')
-      setUser(null); setRequests([]); setDesignFiles([]); setRevisions([]); setNotice('')
+      setUser(null)
+      setRequests([])
+      setDesignFiles([])
+      setRevisions([])
+      setLogin({ email: '', password: '' })
+      setNotice('')
     }
   }
 
@@ -309,15 +322,35 @@ export default function App() {
         <p className="eyebrow">YOUR DESIGN WORKSPACE</p>
         <h1>Welcome back.</h1>
         <p className="login-intro">Sign in with your Information Office demo account to continue.</p>
-        <form className="login-form" onSubmit={signIn}>
-          <label>Email address<input autoComplete="username" onChange={(e) => setLogin({ ...login, email: e.target.value })} placeholder="you@example.com" required type="email" value={login.email} /></label>
-          <label>Password<input autoComplete="current-password" onChange={(e) => setLogin({ ...login, password: e.target.value })} placeholder="Enter your password" required type="password" value={login.password} /></label>
+
+        <form autoComplete="off" className="login-form" onSubmit={signIn}>
+          <label>Email address<input autoComplete="off" onChange={(e) => setLogin({ ...login, email: e.target.value })} placeholder="you@example.com" required type="email" value={login.email} /></label>
+          <label>Password<input autoComplete="new-password" onChange={(e) => setLogin({ ...login, password: e.target.value })} placeholder="Enter your password" required type="password" value={login.password} /></label>
           {error && <p className="error-message" role="alert">{error}</p>}
           <button className="primary-button login-button" disabled={busy} type="submit">{busy ? 'Signing in…' : 'Sign in'}</button>
         </form>
+
         <div className="demo-account-box">
-          <p className="demo-account-title">DEMO ACCOUNTS <span>Use the shared password listed in README-SETUP.md</span></p>
-          <div className="demo-account-list">{demoAccounts.map(([label, email]) => <button key={email} onClick={() => { setLogin((current) => ({ ...current, email })); setError('') }} type="button"><strong>{label}</strong><span>{email}</span></button>)}</div>
+          <p className="demo-account-title">
+            DEMO ACCOUNTS
+            <span>Tap an account to fill its email and password.</span>
+          </p>
+          <div className="demo-account-list">
+            {demoAccounts.map(([label, email, password]) => (
+              <button
+                key={email}
+                onClick={() => {
+                  setLogin({ email, password })
+                  setError('')
+                }}
+                type="button"
+              >
+                <strong>{label}</strong>
+                <span>{email}</span>
+                <span>Password: {password}</span>
+              </button>
+            ))}
+          </div>
         </div>
       </section>
       <aside className="login-aside"><p className="eyebrow">A CALMER WAY TO CREATE</p><p className="login-quote">Good ideas deserve a clear path from request to finished design.</p><span className="login-aside-mark">D</span></aside>
@@ -422,7 +455,7 @@ export default function App() {
         <form onSubmit={submitModal}>
           {['new-request', 'edit-request'].includes(modal.type) && <>
             <label>Request title<input maxLength="200" onChange={(e) => setForm({ ...form, title: e.target.value })} required value={form.title || ''} /></label>
-            <label>Due date<input onChange={(e) => setForm({ ...form, due_date: e.target.value })} required type="date" value={form.due_date || ''} /></label>
+            <label>Due date<input min={modal.type === 'new-request' ? todayInputDate() : undefined} onChange={(e) => setForm({ ...form, due_date: e.target.value })} required type="date" value={form.due_date || ''} /></label>
             <label>Details<textarea maxLength="5000" onChange={(e) => setForm({ ...form, details: e.target.value })} required rows="4" value={form.details || ''} /></label>
           </>}
           {modal.type === 'edit-request' && isPio && <>
@@ -434,7 +467,7 @@ export default function App() {
           {modal.type === 'feedback' && <><label>Request ID<input min="1" onChange={(e) => setForm({ ...form, request_id: e.target.value })} required type="number" value={form.request_id ?? ''} /></label><label>Feedback<textarea maxLength="5000" onChange={(e) => setForm({ ...form, feedback: e.target.value })} required rows="4" value={form.feedback || ''} /></label></>}
           {modal.type === 'edit-revision' && <label>Feedback<textarea maxLength="5000" onChange={(e) => setForm({ ...form, feedback: e.target.value })} required rows="4" value={form.feedback || modal.item.feedback} /></label>}
           {modal.type === 'upload' && <><label>Request ID<input min="1" onChange={(e) => setForm({ ...form, request_id: e.target.value })} required type="number" value={form.request_id ?? ''} /></label><label>Design file (JPG, PNG, or PDF; up to 10 MB)<input accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf" onChange={(e) => setSelectedFile(e.target.files?.[0] || null)} required type="file" /></label></>}
-          {modal.type === 'file-version' && <label>Version number<input min="1" onChange={(e) => setForm({ version_number: e.target.value })} required type="number" value={form.version_number ?? ''} /></label>}
+          {modal.type === 'file-version' && <label>Version number<input min="1" onChange={(e) => setForm({ ...form, version_number: e.target.value })} required type="number" value={form.version_number ?? ''} /></label>}
           {error && <p className="error-message" role="alert">{error}</p>}
           <div className="modal-actions"><button className="secondary-button" onClick={() => setModal(null)} type="button">Cancel</button><button className="primary-button" disabled={busy} type="submit">{busy ? 'Saving…' : 'Save'}</button></div>
         </form>

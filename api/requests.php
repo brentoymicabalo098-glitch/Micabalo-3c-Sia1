@@ -100,10 +100,11 @@ switch ($method) {
         if (
             $title === '' || mb_strlen($title) > 200 ||
             $details === '' ||
-            !request_date_valid($due_date)
+            !request_date_valid($due_date) ||
+            $due_date < date('Y-m-d')
         ) {
             json_out([
-                'error' => 'Enter a title, details, and a valid due_date (YYYY-MM-DD)'
+                'error' => 'Enter a title, details, and a due date that is today or later (YYYY-MM-DD)'
             ], 422);
         }
 
