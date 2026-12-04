@@ -2,72 +2,93 @@ import React, { useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
-  SafeAreaView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 import { WebView } from 'react-native-webview';
+import Constants from 'expo-constants';
 
-const WEBSITE_URL = 'http://192.168.1.14:5173/';
+const hostUri = Constants.expoConfig?.hostUri;
+
+const expoHost = hostUri
+  ?.replace(/^(https?|exp):\/\//, '')
+  .replace(/:\d+$/, '');
+
+const WEBSITE_URL = expoHost ? `http://${expoHost}:5173/` : null;
 
 export default function WebsiteScreen() {
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [reloadKey, setReloadKey] = useState(0);
+  const [loadError, setLoadError] = useState('');
+  const [refreshKey, setRefreshKey] = useState(0);
 
   function retryLoading() {
-    setError('');
+    setLoadError('');
     setLoading(true);
-    setReloadKey((key) => key + 1);
+    setRefreshKey((currentKey) => currentKey + 1);
+  }
+
+  if (!WEBSITE_URL) {
+    return (
+      <View style={styles.messageScreen}>
+        <Text style={styles.messageTitle}>Expo address not found</Text>
+        <Text style={styles.messageText}>
+          Start Expo with npx expo start --lan, then scan its QR code again.
+        </Text>
+      </View>
+    );
   }
 
   return (
-    <SafeAreaView style={styles.container}>
+    <View style={styles.container}>
       <WebView
-        key={reloadKey}
+        key={refreshKey}
         source={{ uri: WEBSITE_URL }}
         style={styles.webView}
-        originWhitelist={['*']}
         javaScriptEnabled
         domStorageEnabled
-        incognito
+        originWhitelist={['*']}
         mixedContentMode="always"
         onLoadStart={() => {
-          setError('');
           setLoading(true);
+          setLoadError('');
         }}
         onLoadEnd={() => setLoading(false)}
-        onError={(event) => {
+        onError={({ nativeEvent }) => {
           setLoading(false);
-          setError(
-            event.nativeEvent.description ||
-              'Could not reach the website. Check that it is running and your phone is on the same Wi-Fi.'
+          setLoadError(
+            nativeEvent.description || 'Could not connect to the website.'
           );
+        }}
+        onHttpError={({ nativeEvent }) => {
+          setLoading(false);
+          setLoadError(`Website returned error ${nativeEvent.statusCode}.`);
         }}
       />
 
-      {loading && !error && (
-        <View style={styles.message}>
+      {loading && !loadError && (
+        <View style={styles.overlay}>
           <ActivityIndicator size="large" color="#26332E" />
-          <Text style={styles.messageText}>Opening Disenyo Desk…</Text>
+          <Text style={styles.overlayText}>Opening Disenyo Desk...</Text>
         </View>
       )}
 
-      {!!error && (
-        <View style={styles.message}>
-          <Text style={styles.errorTitle}>Could not open Disenyo Desk</Text>
-          <Text style={styles.messageText}>{error}</Text>
+      {!!loadError && (
+        <View style={styles.overlay}>
+          <Text style={styles.errorTitle}>Unable to open Disenyo Desk</Text>
+          <Text style={styles.errorText}>{loadError}</Text>
+          <Text style={styles.urlText}>{WEBSITE_URL}</Text>
+
           <Pressable
             accessibilityRole="button"
             onPress={retryLoading}
             style={styles.retryButton}
           >
-            <Text style={styles.retryText}>Try again</Text>
+            <Text style={styles.retryButtonText}>Try again</Text>
           </Pressable>
         </View>
       )}
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -80,34 +101,65 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#F5F1E8',
   },
-  message: {
+  overlay: {
     ...StyleSheet.absoluteFillObject,
     alignItems: 'center',
     justifyContent: 'center',
     padding: 24,
     backgroundColor: '#F5F1E8',
   },
-  messageText: {
-    marginTop: 12,
+  overlayText: {
+    marginTop: 14,
     color: '#68716B',
-    fontSize: 15,
+    fontSize: 16,
     textAlign: 'center',
   },
   errorTitle: {
     color: '#26332E',
-    fontSize: 19,
+    fontSize: 20,
     fontWeight: '700',
+    textAlign: 'center',
+  },
+  errorText: {
+    marginTop: 10,
+    color: '#68716B',
+    fontSize: 15,
+    textAlign: 'center',
+  },
+  urlText: {
+    marginTop: 10,
+    color: '#68716B',
+    fontSize: 12,
     textAlign: 'center',
   },
   retryButton: {
     marginTop: 20,
     paddingHorizontal: 24,
-    paddingVertical: 13,
+    paddingVertical: 12,
     backgroundColor: '#26332E',
   },
-  retryText: {
+  retryButtonText: {
     color: '#FFFEFA',
     fontSize: 15,
     fontWeight: '600',
+  },
+  messageScreen: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 24,
+    backgroundColor: '#F5F1E8',
+  },
+  messageTitle: {
+    color: '#26332E',
+    fontSize: 20,
+    fontWeight: '700',
+    textAlign: 'center',
+  },
+  messageText: {
+    marginTop: 10,
+    color: '#68716B',
+    fontSize: 15,
+    textAlign: 'center',
   },
 });
