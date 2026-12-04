@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api } from './api.js'
 
 const statuses = [
@@ -69,6 +69,7 @@ export default function App() {
   const [loadingPage, setLoadingPage] = useState(false)
   const [busy, setBusy] = useState(false)
   const [health, setHealth] = useState({ state: 'checking', php: '' })
+  const requestPollInFlight = useRef(false)
 
   useEffect(() => {
     if (!user) return
@@ -88,25 +89,41 @@ export default function App() {
   const isPio = user?.role === 'pio_head'
   const requestPageLabel = isDesigner ? 'Assigned requests' : isPio ? 'All requests' : 'My requests'
 
-  const fetchRequests = useCallback(async (pageNumber = requestPage, query = debouncedSearch) => {
+  const fetchRequests = useCallback(async (
+    pageNumber = requestPage,
+    query = debouncedSearch,
+    { silent = false } = {}
+  ) => {
     if (!user) return
-    setLoadingRequests(true)
+    if (!silent) setLoadingRequests(true)
+
     try {
       const params = new URLSearchParams({ page: String(pageNumber), limit: '20' })
       if (query.trim()) params.set('q', query.trim())
+
+      // A unique value ensures each refresh retrieves current API data.
+      params.set('_refresh', String(Date.now()))
+
       const result = await api.get(`requests.php?${params.toString()}`)
       setRequests(Array.isArray(result.data) ? result.data : [])
-      setRequestMeta({ page: Number(result.page) || pageNumber, limit: Number(result.limit) || 20, total: Number(result.total) || 0 })
-      setError('')
+      setRequestMeta({
+        page: Number(result.page) || pageNumber,
+        limit: Number(result.limit) || 20,
+        total: Number(result.total) || 0,
+      })
+
+      if (!silent) setError('')
     } catch (err) {
       if (err.status === 401) {
         localStorage.removeItem('disenyoDeskUser')
         setUser(null)
         setLogin({ email: '', password: '' })
         setError('Your session expired. Sign in again.')
-      } else setError(err.message || 'Could not load requests.')
+      } else if (!silent) {
+        setError(err.message || 'Could not load requests.')
+      }
     } finally {
-      setLoadingRequests(false)
+      if (!silent) setLoadingRequests(false)
       setCheckingSession(false)
     }
   }, [user, requestPage, debouncedSearch])
@@ -153,6 +170,45 @@ export default function App() {
     if (!user) { setCheckingSession(false); return }
     fetchRequests()
   }, [user?.id, fetchRequests])
+
+  useEffect(() => {
+    if (!user) return
+
+    let active = true
+
+    const refreshRequests = async () => {
+      if (
+        !active ||
+        loadingRequests ||
+        document.visibilityState !== 'visible' ||
+        requestPollInFlight.current
+      ) {
+        return
+      }
+
+      requestPollInFlight.current = true
+      try {
+        await fetchRequests(requestPage, debouncedSearch, { silent: true })
+      } finally {
+        requestPollInFlight.current = false
+      }
+    }
+
+    const intervalId = window.setInterval(refreshRequests, 30_000)
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        refreshRequests()
+      }
+    }
+
+    document.addEventListener('visibilitychange', handleVisibilityChange)
+
+    return () => {
+      active = false
+      window.clearInterval(intervalId)
+      document.removeEventListener('visibilitychange', handleVisibilityChange)
+    }
+  }, [user?.id, loadingRequests, fetchRequests, requestPage, debouncedSearch])
 
   useEffect(() => {
     if (!user) return
